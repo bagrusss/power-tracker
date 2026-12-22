@@ -1,4 +1,4 @@
-# Power Tracker — трекер энергопотребления на INA219/INA226/INA231 и ESP8266/ESP32
+# Power Tracker — трекер энергопотребления на INA219/INA226/INA231/INA228 и ESP8266/ESP32
 
 [🇷🇺 Русский](#русский) &nbsp;&nbsp;|&nbsp;&nbsp; [🇬🇧 English](#english)
 
@@ -9,7 +9,7 @@
 ## 🇷🇺 Русский
 
 ### Возможности
-- Подключение до 16 датчиков INA219, INA226, INA231 по I2C (адреса 0x40–0x4F)
+- Подключение до 16 датчиков INA219, INA226, INA231, INA228 по I2C (адреса 0x40–0x4F)
 - Измерение тока (mA), напряжения (V), мощности (mW), накопление mAh и mWh
 - Параллельные независимые измерения на нескольких датчиках
 - OLED-дисплей SSD1306 128×64
@@ -349,7 +349,7 @@ curl "192.168.1.100/stop?serial=SW0123456" > result.json
 Название, ОС, серийный номер, полная ёмкость батареи.
 
 #### Circuit params (на каждый датчик)
-- Тип INA: INA219/INA226/INA231
+- Тип INA: INA219/INA226/INA231/INA228
 - Сопротивление шунта (Ом), макс. ток (А)
 - Коэффициенты коррекции тока и напряжения
 - Интервал опроса (по умолчанию 500 мс)
@@ -379,7 +379,7 @@ src/
 ├── api/          # Интерфейсы (Board, WifiAdapter, PowerMonitor, ...)
 ├── db/           # GyverDB, ключи конфигурации
 ├── devices/      # Аппаратные реализации
-│   └── circuit/  # INA219, INA226, INA231, детектор
+│   └── circuit/  # INA219, INA226, INA231, INA228, детектор
 ├── hack/         # WebUi (Gyver Settings)
 ├── net/          # HTTP, WiFi, обработка команд
 ├── ota/          # OTA (проверка, загрузка, установка)
@@ -411,7 +411,7 @@ pio run -e esp32_env   # ESP32 (закомментирован в platformio.ini
 ### Известные ограничения
 
 - WarningState — заглушка (не реализовано)
-- INA231 может определяться как INA226 (нужно указать тип вручную)
+- INA231 может определяться как INA226 (нужно указать тип вручную); INA228 определяется автоматически по Manufacturer/Device ID (0x3E/0x3F)
 - PowerSource — заглушка (пустые методы)
 - Несколько клиентов веб-интерфейса — диалог подтверждения может уйти не тому клиенту
 
@@ -426,7 +426,7 @@ pio run -e esp32_env   # ESP32 (закомментирован в platformio.ini
 ## 🇬🇧 English
 
 ### Features
-- Connect up to 16 sensors: INA219, INA226, INA231 via I2C (addresses 0x40–0x4F)
+- Connect up to 16 sensors: INA219, INA226, INA231, INA228 via I2C (addresses 0x40–0x4F)
 - Measure current (mA), voltage (V), power (mW); accumulate mAh and mWh
 - Parallel independent measurements on multiple sensors
 - OLED display SSD1306 128×64
@@ -766,7 +766,7 @@ I2C bus frequency: 100 or 400 kHz.
 Device name, OS, serial number, full battery capacity.
 
 #### Circuit params (per sensor)
-- INA type: INA219/INA226/INA231
+- INA type: INA219/INA226/INA231/INA228
 - Shunt resistance (Ω), max current (A)
 - Current and voltage correction coefficients
 - Polling interval (default 500 ms)
@@ -796,7 +796,7 @@ src/
 ├── api/          # Interfaces (Board, WifiAdapter, PowerMonitor, ...)
 ├── db/           # GyverDB, configuration keys
 ├── devices/      # Hardware implementations
-│   └── circuit/  # INA219, INA226, INA231, detector
+│   └── circuit/  # INA219, INA226, INA231, INA228, detector
 ├── hack/         # WebUi (Gyver Settings)
 ├── net/          # HTTP, WiFi, command handling
 ├── ota/          # OTA (check, download, install)
@@ -828,7 +828,7 @@ Scripts:
 ### Known Limitations
 
 - WarningState — stub (not implemented)
-- INA231 may be detected as INA226 (type must be specified manually)
+- INA231 may be detected as INA226 (type must be specified manually); INA228 is auto-detected via Manufacturer/Device ID registers (0x3E/0x3F)
 - PowerSource — stub (empty methods)
 - Multiple web interface clients — confirmation dialog may go to the wrong client
 

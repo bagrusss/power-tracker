@@ -2,6 +2,7 @@
 
 #include "Ina219Impl.h"
 #include "Ina226Impl.h"
+#include "Ina228Impl.h"
 #include "Ina231Impl.h"
 #include "db/data.h"
 #include "res/Titles.h"
@@ -10,6 +11,11 @@
 #define INA_CONFIG_REG 0x00
 #define INA_MANUFACTURER_ID 0xFE
 #define INA_DIE_ID 0xFF
+
+// https://www.ti.com/lit/ds/symlink/ina228.pdf
+// у INA228 регистры Manufacturer/Device ID находятся на 0x3E/0x3F
+#define INA228_MANUFACTURER_ID 0x3E
+#define INA228_DEVICE_ID 0x3F
 
 static PowerStrategy *createPowerStrategyForAddress(GyverDBFile *const db, const uint8_t &address)
 {
@@ -46,6 +52,22 @@ const InaType InaDetector::detectType(const uint8_t &i2cAddress) const
         return InaType::UNKNOWN;
     }
 
+    // INA228: у неё Manufacturer/Device ID находятся на 0x3E/0x3F,
+    // а регистры 0xFE/0xFF отсутствуют - проверяем первой
+    const uint16_t ina228ManId = readRegister(i2cAddress, INA228_MANUFACTURER_ID);
+    if (ina228ManId == 0x5449)
+    {
+        const uint16_t deviceId = readRegister(i2cAddress, INA228_DEVICE_ID);
+        // Device ID: биты 15:4 - die ID (0x228), биты 3:0 - ревизия
+        const uint16_t dieId = (deviceId >> 4) & 0x0FFF;
+        logger->print("INA228 Device ID: 0x");
+        logger->println(deviceId, HEX);
+        if (dieId == 0x228)
+        {
+            return InaType::INA228;
+        }
+    }
+
     const uint16_t manufacturerId = readRegister(i2cAddress, INA_MANUFACTURER_ID);
     logger->print("Man ID: 0x");
     logger->println(manufacturerId, HEX);
@@ -60,6 +82,8 @@ const InaType InaDetector::detectType(const uint8_t &i2cAddress) const
         {
         case 0x2260:
             return InaType::INA226;
+        case 0x2280:
+            return InaType::INA228;
         case 0x2310:
             return InaType::INA231;
         default:
@@ -117,6 +141,8 @@ PowerMonitor *InaDetector::createInaMonitor(const InaType &type, const uint8_t &
         return new Ina226Impl(address, shuntResistance, maxCurrent);
     case InaType::INA231:
         return new Ina231Impl(address, shuntResistance, maxCurrent);
+    case InaType::INA228:
+        return new Ina228Impl(address, shuntResistance, maxCurrent);
     default:
         return nullptr;
     }
