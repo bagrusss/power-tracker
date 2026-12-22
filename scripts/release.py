@@ -119,12 +119,18 @@ def check_git_clean():
 
 def check_gh_cli():
     """Verify gh CLI is installed and authenticated."""
-    result = run(
-        ["gh", "auth", "status"],
-        check=False,
-        capture=True,
-        allow_failure=True,
-    )
+    try:
+        result = run(
+            ["gh", "auth", "status"],
+            check=False,
+            capture=True,
+            allow_failure=True,
+        )
+    except FileNotFoundError:
+        print("\033[1;31mError: gh CLI not installed.\033[0m")
+        print("Please install: brew install gh && gh auth login")
+        print("Or use --skip-gh-release to skip GitHub Release creation.")
+        return False
     if result.returncode != 0:
         print("\033[1;31mError: gh CLI not authenticated.\033[0m")
         print("Please run: gh auth login")

@@ -1,4 +1,4 @@
-# Power Tracker — трекер энергопотребления на INA219/INA226/INA231 и ESP8266/ESP32
+# Power Tracker — трекер энергопотребления на INA219/INA226/INA231/INA228 и ESP8266/ESP32
 
 [🇷🇺 Русский](#русский) &nbsp;&nbsp;|&nbsp;&nbsp; [🇬🇧 English](#english)
 
@@ -9,7 +9,7 @@
 ## 🇷🇺 Русский
 
 ### Возможности
-- Подключение до 16 датчиков INA219, INA226, INA231 по I2C (адреса 0x40–0x4F)
+- Подключение до 16 датчиков INA219, INA226, INA231, INA228 по I2C (адреса 0x40–0x4F)
 - Измерение тока (mA), напряжения (V), мощности (mW), накопление mAh и mWh
 - Параллельные независимые измерения на нескольких датчиках
 - OLED-дисплей SSD1306 128×64
@@ -24,20 +24,24 @@
 
 Основой всех измерений тока и напряжения является закон Ома:
 
-$$
-I = \frac{U}{R}
-$$
+```
+     U
+I = ───
+     R
+```
 
 где:
-- $I$ — сила тока (А),
-- $U$ — напряжение (В),
-- $R$ — сопротивление (Ом).
+- I — сила тока (А),
+- U — напряжение (В),
+- R — сопротивление (Ом).
 
 В датчиках семейства INA ток измеряется косвенно: на токовом шунте известного сопротивления измеряется падение напряжения, и ток вычисляется по закону Ома:
 
-$$
-I = \frac{U_{shunt}}{R_{shunt}}
-$$
+```
+     U_shunt
+I = ─────────
+     R_shunt
+```
 
 #### Математическая модель измерительной цепи
 
@@ -79,143 +83,111 @@ $$
 
 1. **Ток в цепи** — един для всей последовательной цепи (шунт + нагрузка):
 
-   $$
-   I = \frac{U_{shunt}}{R_{shunt}} = \frac{U_{\text{нагр}}}{R_{\text{нагр}}}
-   $$
+   ```
+        U_shunt     U_нагр
+   I = ───────── = ────────
+        R_shunt     R_нагр
+   ```
 
 2. **Напряжение источника питания** равно сумме падений напряжений на шунте и нагрузке:
 
-   $$
-   U_{\text{ист}} = U_{shunt} + U_{\text{нагр}}
-   $$
+   U_ист = U_shunt + U_нагр
 
    Поскольку сопротивление шунта значительно меньше сопротивления нагрузки:
    
-   $$
-   R_{shunt} \ll R_{\text{нагр}}
-   $$
+   R_shunt ≪ R_нагр
    
    (шунт имеет сопротивление единицы-десятки мОм, а нагрузка — единицы-сотни Ом), падением напряжения на шунте можно пренебречь:
    
-   $$
-   U_{shunt} \approx 0
-   $$
+   U_shunt ≈ 0
    
    следовательно
    
-   $$
-   U_{\text{ист}} \approx U_{\text{нагр}}
-   $$
+   U_ист ≈ U_нагр
    
    Именно это напряжение измеряет датчик INA между выводами GND и IN-.
 
 3. **Мгновенная мощность**, потребляемая нагрузкой:
 
-   $$
-   P = U_{\text{нагр}} \times I
-   $$
+   P = U_нагр × I
 
 4. **Потреблённый заряд** (интеграл тока по времени):
 
-   $$
-   Q = \int_{t_0}^{t_1} I(t) \, dt \quad \text{[Кл]}
-   $$
+   Q = ∫[t₀..t₁] I(t) dt     [Кл]
 
-   $$
-   Q_{mAh} = \frac{1000}{3600} \int_{t_0}^{t_1} I(t) \, dt \quad \text{[mAh]}
-   $$
+   ```
+            1000
+   Q_mAh = ────── · ∫[t₀..t₁] I(t) dt     [mAh]
+            3600
+   ```
 
 5. **Потреблённая энергия** (интеграл мощности по времени):
 
-   $$
-   E = \int_{t_0}^{t_1} U_{\text{нагр}}(t) \cdot I(t) \, dt \quad \text{[Дж]}
-   $$
+   E = ∫[t₀..t₁] U_нагр(t) · I(t) dt     [Дж]
 
-   $$
-   E_{mWh} = \frac{1000}{3600} \int_{t_0}^{t_1} U_{\text{нагр}}(t) \cdot I(t) \, dt \quad \text{[mWh]}
-   $$
+   ```
+            1000
+   E_mWh = ────── · ∫[t₀..t₁] U_нагр(t) · I(t) dt     [mWh]
+            3600
+   ```
 
-Именно эти интегральные величины накапливает микроконтроллер в режиме Tracking, опрашивая датчик INA с заданным интервалом $\Delta t$ и выполняя дискретное суммирование.
+Именно эти интегральные величины накапливает микроконтроллер в режиме Tracking, опрашивая датчик INA с заданным интервалом Δt и выполняя дискретное суммирование.
 
 #### Электрический заряд и mAh
 
-Электрический заряд $Q$ измеряется в кулонах (Кл). Один кулон — это заряд, переносимый током 1 А за 1 с:
+Электрический заряд Q измеряется в кулонах (Кл). Один кулон — это заряд, переносимый током 1 А за 1 с:
 
-$$
-Q = I \times t
-$$
+Q = I × t
 
-где $t$ — время в секундах.
+где t — время в секундах.
 
 На практике для измерения ёмкости батарей удобнее использовать производную единицу **ампер-час (Ah)** и её дольную единицу **миллиампер-час (mAh)**:
 
-$$
-1 \text{ Ah} = 3600 \text{ Кл}
-$$
+1 Ah = 3600 Кл
 
-$$
-1 \text{ mAh} = 3.6 \text{ Кл}
-$$
+1 mAh = 3.6 Кл
 
 Поскольку ток в цепи непостоянен и меняется во времени, полный потреблённый заряд вычисляется как **интеграл тока по времени**:
 
-$$
-Q = \int_{t_0}^{t_1} I(t) \, dt
-$$
+Q = ∫[t₀..t₁] I(t) dt
 
-В дискретном виде (для микроконтроллера с фиксированным интервалом опроса $\Delta t$):
+В дискретном виде (для микроконтроллера с фиксированным интервалом опроса Δt):
 
-$$
-Q \approx \sum_{i=1}^{n} I_i \cdot \Delta t_i
-$$
+Q ≈ Σ(i=1…n) Iᵢ · Δtᵢ
 
-где $I_i$ — мгновенное значение тока на $i$-м измерении, $\Delta t_i$ — интервал времени между измерениями.
+где Iᵢ — мгновенное значение тока на i-м измерении, Δtᵢ — интервал времени между измерениями.
 
 #### Энергия и mWh
 
-Энергия $E$ измеряется в джоулях (Дж). Мощность $P$ — это скорость потребления энергии:
+Энергия E измеряется в джоулях (Дж). Мощность P — это скорость потребления энергии:
 
-$$
-P = U \times I
-$$
+P = U × I
 
 Потреблённая энергия — это интеграл мощности по времени:
 
-$$
-E = \int_{t_0}^{t_1} P(t) \, dt = \int_{t_0}^{t_1} U(t) \cdot I(t) \, dt
-$$
+E = ∫[t₀..t₁] P(t) dt = ∫[t₀..t₁] U(t) · I(t) dt
 
 В дискретном виде:
 
-$$
-E \approx \sum_{i=1}^{n} U_i \cdot I_i \cdot \Delta t_i
-$$
+E ≈ Σ(i=1…n) Uᵢ · Iᵢ · Δtᵢ
 
 На практике используется производная единица **ватт-час (Wh)** и её дольная единица **милливатт-час (mWh)**:
 
-$$
-1 \text{ Wh} = 3600 \text{ Дж}
-$$
+1 Wh = 3600 Дж
 
-$$
-1 \text{ mWh} = 3.6 \text{ Дж}
-$$
+1 mWh = 3.6 Дж
 
 #### Связь mAh и mWh
 
 Эти две величины связаны через напряжение:
 
-$$
-E = Q \times U
-$$
+E = Q × U
 
 или в производных единицах:
 
-$$
-\text{mWh} = \text{mAh} \times U
-$$
+mWh = mAh × U
 
-где $U$ — среднее напряжение за время измерения.
+где U — среднее напряжение за время измерения.
 
 Таким образом:
 - **mAh** характеризует количество перенесённого заряда (сколько электронов перенесено).
@@ -227,15 +199,11 @@ $$
 
 Принцип работы данного трекера полностью аналогичен бытовому электросчётчику, который установлен в квартире или доме. Такой счётчик измеряет потреблённую электроэнергию в *киловатт-часах (кВт·ч)*:
 
-$$
-1 \text{ кВт}\cdot\text{ч} = 1000 \text{ Вт}\cdot\text{ч} = 3\,600\,000 \text{ Дж}
-$$
+1 кВт·ч = 1000 Вт·ч = 3 600 000 Дж
 
-Электросчётчик работает по тому же принципу интеграла мощности по времени: он непрерывно измеряет мгновенное напряжение $U(t)$ и ток $I(t)$ в цепи, перемножает их (получая мгновенную мощность $P(t) = U(t) \cdot I(t)$) и суммирует эти значения за каждый период времени. По сути, счётчик выполняет ту же дискретную аппроксимацию интеграла:
+Электросчётчик работает по тому же принципу интеграла мощности по времени: он непрерывно измеряет мгновенное напряжение U(t) и ток I(t) в цепи, перемножает их (получая мгновенную мощность P(t) = U(t) · I(t)) и суммирует эти значения за каждый период времени. По сути, счётчик выполняет ту же дискретную аппроксимацию интеграла:
 
-$$
-E \approx \sum_{i=1}^{n} U_i \cdot I_i \cdot \Delta t_i
-$$
+E ≈ Σ(i=1…n) Uᵢ · Iᵢ · Δtᵢ
 
 Разница лишь в масштабе:
 - **Бытовой счётчик** оперирует киловаттами и киловатт-часами, измеряя энергопотребление за дни и месяцы.
@@ -273,7 +241,7 @@ $$
 
 #### Измерение тока и напряжения на датчиках серии INAxxx
 
-На каждом датчике имеется 3 выходных провода: *земля* (подключается к '-' источника питания), **IN+** (подключается к '+' источника питания), **IN-** (подключается к '+' прибора). Токовый шунт (резистор), на котором происходит измерение напряжения, вставляется в разрыв цепи питания. Сопротивление шунта постоянно, и для его изготовления используется сплав, обеспечивающий стабильное значение сопротивления даже при изменении температуры шунта. По закону Ома ($I = U/R$) вычисляется ток цепи.
+На каждом датчике имеется 3 выходных провода: *земля* (подключается к '-' источника питания), **IN+** (подключается к '+' источника питания), **IN-** (подключается к '+' прибора). Токовый шунт (резистор), на котором происходит измерение напряжения, вставляется в разрыв цепи питания. Сопротивление шунта постоянно, и для его изготовления используется сплав, обеспечивающий стабильное значение сопротивления даже при изменении температуры шунта. По закону Ома (I = U/R) вычисляется ток цепи.
 Между землей и **IN-** измеряется напряжение на приборе/источнике питания.
 
 #### Сравнение датчиков INA
@@ -349,7 +317,7 @@ curl "192.168.1.100/stop?serial=SW0123456" > result.json
 Название, ОС, серийный номер, полная ёмкость батареи.
 
 #### Circuit params (на каждый датчик)
-- Тип INA: INA219/INA226/INA231
+- Тип INA: INA219/INA226/INA231/INA228
 - Сопротивление шунта (Ом), макс. ток (А)
 - Коэффициенты коррекции тока и напряжения
 - Интервал опроса (по умолчанию 500 мс)
@@ -379,7 +347,7 @@ src/
 ├── api/          # Интерфейсы (Board, WifiAdapter, PowerMonitor, ...)
 ├── db/           # GyverDB, ключи конфигурации
 ├── devices/      # Аппаратные реализации
-│   └── circuit/  # INA219, INA226, INA231, детектор
+│   └── circuit/  # INA219, INA226, INA231, INA228, детектор
 ├── hack/         # WebUi (Gyver Settings)
 ├── net/          # HTTP, WiFi, обработка команд
 ├── ota/          # OTA (проверка, загрузка, установка)
@@ -411,7 +379,7 @@ pio run -e esp32_env   # ESP32 (закомментирован в platformio.ini
 ### Известные ограничения
 
 - WarningState — заглушка (не реализовано)
-- INA231 может определяться как INA226 (нужно указать тип вручную)
+- INA231 может определяться как INA226 (нужно указать тип вручную); INA228 определяется автоматически по Manufacturer/Device ID (0x3E/0x3F)
 - PowerSource — заглушка (пустые методы)
 - Несколько клиентов веб-интерфейса — диалог подтверждения может уйти не тому клиенту
 
@@ -426,7 +394,7 @@ pio run -e esp32_env   # ESP32 (закомментирован в platformio.ini
 ## 🇬🇧 English
 
 ### Features
-- Connect up to 16 sensors: INA219, INA226, INA231 via I2C (addresses 0x40–0x4F)
+- Connect up to 16 sensors: INA219, INA226, INA231, INA228 via I2C (addresses 0x40–0x4F)
 - Measure current (mA), voltage (V), power (mW); accumulate mAh and mWh
 - Parallel independent measurements on multiple sensors
 - OLED display SSD1306 128×64
@@ -441,20 +409,24 @@ pio run -e esp32_env   # ESP32 (закомментирован в platformio.ini
 
 All current and voltage measurements are based on Ohm's law:
 
-$$
-I = \frac{U}{R}
-$$
+```
+     U
+I = ───
+     R
+```
 
 where:
-- $I$ — current (A),
-- $U$ — voltage (V),
-- $R$ — resistance (Ω).
+- I — current (A),
+- U — voltage (V),
+- R — resistance (Ω).
 
 In the INA family of sensors, current is measured indirectly: the voltage drop is measured across a current shunt of known resistance, and the current is calculated using Ohm's law:
 
-$$
-I = \frac{U_{shunt}}{R_{shunt}}
-$$
+```
+     U_shunt
+I = ─────────
+     R_shunt
+```
 
 #### Mathematical Model of the Measurement Circuit
 
@@ -496,143 +468,111 @@ Equivalent circuit diagram for connecting an INA sensor to measure the power con
 
 1. **Circuit current** — the same throughout the entire series circuit (shunt + load):
 
-   $$
-   I = \frac{U_{shunt}}{R_{shunt}} = \frac{U_{load}}{R_{load}}
-   $$
+   ```
+        U_shunt     U_load
+   I = ───────── = ────────
+        R_shunt     R_load
+   ```
 
 2. **Source voltage** equals the sum of voltage drops across the shunt and the load:
 
-   $$
-   U_{src} = U_{shunt} + U_{load}
-   $$
+   U_src = U_shunt + U_load
 
    Since the shunt resistance is much smaller than the load resistance:
    
-   $$
-   R_{shunt} \ll R_{load}
-   $$
+   R_shunt ≪ R_load
    
    (the shunt has a resistance of units to tens of mΩ, while the load has units to hundreds of Ω), the voltage drop across the shunt can be neglected:
    
-   $$
-   U_{shunt} \approx 0
-   $$
+   U_shunt ≈ 0
    
    therefore
    
-   $$
-   U_{src} \approx U_{load}
-   $$
+   U_src ≈ U_load
    
    The INA sensor measures exactly this voltage between the GND and IN- pins.
 
 3. **Instantaneous power** consumed by the load:
 
-   $$
-   P = U_{load} \times I
-   $$
+   P = U_load × I
 
 4. **Consumed charge** (integral of current over time):
 
-   $$
-   Q = \int_{t_0}^{t_1} I(t) \, dt \quad \text{[C]}
-   $$
+   Q = ∫[t₀..t₁] I(t) dt     [C]
 
-   $$
-   Q_{mAh} = \frac{1000}{3600} \int_{t_0}^{t_1} I(t) \, dt \quad \text{[mAh]}
-   $$
+   ```
+            1000
+   Q_mAh = ────── · ∫[t₀..t₁] I(t) dt     [mAh]
+            3600
+   ```
 
 5. **Consumed energy** (integral of power over time):
 
-   $$
-   E = \int_{t_0}^{t_1} U_{load}(t) \cdot I(t) \, dt \quad \text{[J]}
-   $$
+   E = ∫[t₀..t₁] U_load(t) · I(t) dt     [J]
 
-   $$
-   E_{mWh} = \frac{1000}{3600} \int_{t_0}^{t_1} U_{load}(t) \cdot I(t) \, dt \quad \text{[mWh]}
-   $$
+   ```
+            1000
+   E_mWh = ────── · ∫[t₀..t₁] U_load(t) · I(t) dt     [mWh]
+            3600
+   ```
 
-These are the integral quantities accumulated by the microcontroller in Tracking mode, polling the INA sensor at a given interval $\Delta t$ and performing discrete summation.
+These are the integral quantities accumulated by the microcontroller in Tracking mode, polling the INA sensor at a given interval Δt and performing discrete summation.
 
 #### Electric Charge and mAh
 
-Electric charge $Q$ is measured in coulombs (C). One coulomb is the charge transported by a current of 1 A in 1 s:
+Electric charge Q is measured in coulombs (C). One coulomb is the charge transported by a current of 1 A in 1 s:
 
-$$
-Q = I \times t
-$$
+Q = I × t
 
-where $t$ is the time in seconds.
+where t is the time in seconds.
 
 In practice, for measuring battery capacity, the derived unit **ampere-hour (Ah)** and its submultiple **milliampere-hour (mAh)** are more convenient:
 
-$$
-1 \text{ Ah} = 3600 \text{ C}
-$$
+1 Ah = 3600 C
 
-$$
-1 \text{ mAh} = 3.6 \text{ C}
-$$
+1 mAh = 3.6 C
 
 Since the current in the circuit is not constant and varies over time, the total consumed charge is computed as the **integral of current over time**:
 
-$$
-Q = \int_{t_0}^{t_1} I(t) \, dt
-$$
+Q = ∫[t₀..t₁] I(t) dt
 
-In discrete form (for a microcontroller with a fixed sampling interval $\Delta t$):
+In discrete form (for a microcontroller with a fixed sampling interval Δt):
 
-$$
-Q \approx \sum_{i=1}^{n} I_i \cdot \Delta t_i
-$$
+Q ≈ Σ(i=1…n) Iᵢ · Δtᵢ
 
-where $I_i$ is the instantaneous current at the $i$-th measurement, and $\Delta t_i$ is the time interval between measurements.
+where Iᵢ is the instantaneous current at the i-th measurement, and Δtᵢ is the time interval between measurements.
 
 #### Energy and mWh
 
-Energy $E$ is measured in joules (J). Power $P$ is the rate of energy consumption:
+Energy E is measured in joules (J). Power P is the rate of energy consumption:
 
-$$
-P = U \times I
-$$
+P = U × I
 
 Consumed energy is the integral of power over time:
 
-$$
-E = \int_{t_0}^{t_1} P(t) \, dt = \int_{t_0}^{t_1} U(t) \cdot I(t) \, dt
-$$
+E = ∫[t₀..t₁] P(t) dt = ∫[t₀..t₁] U(t) · I(t) dt
 
 In discrete form:
 
-$$
-E \approx \sum_{i=1}^{n} U_i \cdot I_i \cdot \Delta t_i
-$$
+E ≈ Σ(i=1…n) Uᵢ · Iᵢ · Δtᵢ
 
 In practice, the derived unit **watt-hour (Wh)** and its submultiple **milliwatt-hour (mWh)** are used:
 
-$$
-1 \text{ Wh} = 3600 \text{ J}
-$$
+1 Wh = 3600 J
 
-$$
-1 \text{ mWh} = 3.6 \text{ J}
-$$
+1 mWh = 3.6 J
 
 #### Relationship between mAh and mWh
 
 These two quantities are related through voltage:
 
-$$
-E = Q \times U
-$$
+E = Q × U
 
 or in derived units:
 
-$$
-\text{mWh} = \text{mAh} \times U
-$$
+mWh = mAh × U
 
-where $U$ is the average voltage over the measurement period.
+where U is the average voltage over the measurement period.
 
 Thus:
 - **mAh** characterizes the amount of charge transferred (how many electrons were moved).
@@ -644,15 +584,11 @@ For batteries with different nominal voltages (e.g., 3.7 V Li-ion vs 1.2 V NiMH)
 
 The operating principle of this tracker is fully analogous to a household electricity meter installed in an apartment or house. Such a meter measures consumed electrical energy in *kilowatt-hours (kWh)*:
 
-$$
-1 \text{ kWh} = 1000 \text{ Wh} = 3\,600\,000 \text{ J}
-$$
+1 kWh = 1000 Wh = 3 600 000 J
 
-The electricity meter works on the same principle of the power integral over time: it continuously measures the instantaneous voltage $U(t)$ and current $I(t)$ in the circuit, multiplies them (obtaining instantaneous power $P(t) = U(t) \cdot I(t)$), and sums these values over each time period. In essence, the meter performs the same discrete approximation of the integral:
+The electricity meter works on the same principle of the power integral over time: it continuously measures the instantaneous voltage U(t) and current I(t) in the circuit, multiplies them (obtaining instantaneous power P(t) = U(t) · I(t)), and sums these values over each time period. In essence, the meter performs the same discrete approximation of the integral:
 
-$$
-E \approx \sum_{i=1}^{n} U_i \cdot I_i \cdot \Delta t_i
-$$
+E ≈ Σ(i=1…n) Uᵢ · Iᵢ · Δtᵢ
 
 The only difference is the scale:
 - **A household meter** operates in kilowatts and kilowatt-hours, measuring energy consumption over days and months.
@@ -690,7 +626,7 @@ Average voltage (V) × Total charge (Ah) — the sum of instantaneous values (Vo
 
 #### Current and Voltage Measurement on INAxxx Series Sensors
 
-Each sensor has 3 output wires: *ground* (connected to '-' of the power source), **IN+** (connected to '+' of the power source), **IN-** (connected to '+' of the device). The current shunt (resistor), across which the voltage is measured, is inserted in series with the power circuit. The shunt resistance is constant, and an alloy is used in its manufacture to ensure a stable resistance value even with temperature changes of the shunt. Using Ohm's law ($I = U/R$), the circuit current is calculated.
+Each sensor has 3 output wires: *ground* (connected to '-' of the power source), **IN+** (connected to '+' of the power source), **IN-** (connected to '+' of the device). The current shunt (resistor), across which the voltage is measured, is inserted in series with the power circuit. The shunt resistance is constant, and an alloy is used in its manufacture to ensure a stable resistance value even with temperature changes of the shunt. Using Ohm's law (I = U/R), the circuit current is calculated.
 The voltage across the device/power source is measured between ground and **IN-**.
 
 #### INA Sensor Comparison
@@ -766,7 +702,7 @@ I2C bus frequency: 100 or 400 kHz.
 Device name, OS, serial number, full battery capacity.
 
 #### Circuit params (per sensor)
-- INA type: INA219/INA226/INA231
+- INA type: INA219/INA226/INA231/INA228
 - Shunt resistance (Ω), max current (A)
 - Current and voltage correction coefficients
 - Polling interval (default 500 ms)
@@ -796,7 +732,7 @@ src/
 ├── api/          # Interfaces (Board, WifiAdapter, PowerMonitor, ...)
 ├── db/           # GyverDB, configuration keys
 ├── devices/      # Hardware implementations
-│   └── circuit/  # INA219, INA226, INA231, detector
+│   └── circuit/  # INA219, INA226, INA231, INA228, detector
 ├── hack/         # WebUi (Gyver Settings)
 ├── net/          # HTTP, WiFi, command handling
 ├── ota/          # OTA (check, download, install)
@@ -828,7 +764,7 @@ Scripts:
 ### Known Limitations
 
 - WarningState — stub (not implemented)
-- INA231 may be detected as INA226 (type must be specified manually)
+- INA231 may be detected as INA226 (type must be specified manually); INA228 is auto-detected via Manufacturer/Device ID registers (0x3E/0x3F)
 - PowerSource — stub (empty methods)
 - Multiple web interface clients — confirmation dialog may go to the wrong client
 

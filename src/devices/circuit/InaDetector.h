@@ -13,7 +13,8 @@ enum class InaType
     UNKNOWN,
     INA219,
     INA226,
-    INA231
+    INA231,
+    INA228
 };
 
 class PowerMonitor;

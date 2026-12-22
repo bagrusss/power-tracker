@@ -19,6 +19,8 @@ static const char *inaTypeToString(const InaType &type)
         return "INA226";
     case InaType::INA231:
         return "INA231";
+    case InaType::INA228:
+        return "INA228";
     default:
         return "UNKNOWN";
     }
