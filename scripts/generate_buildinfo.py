@@ -242,3 +242,10 @@ namespace BuildInfo
 
 if __name__ == "__main__":
     main()
+else:
+    # Executed by PlatformIO as a pre-build extra script (not as __main__):
+    # generate the files from the current platformio.ini as-is — never
+    # increment build_number or rewrite the ini on every ordinary build.
+    import sys
+    sys.argv = [sys.argv[0], "--no-increment", "--no-persist"]
+    main()

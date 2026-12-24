@@ -2,6 +2,7 @@
 
 #include <GSON.h>
 
+#include "states/common/StateMachine.h"
 #include "Context.h"
 #include "devices/circuit/InaDetector.h"
 #include "api/SensorStatusListener.h"
@@ -16,13 +17,6 @@ enum StateType
     OtaUpdating,
 
     SIZE,
-};
-
-class StateSwitcher
-{
-public:
-    virtual ~StateSwitcher() = default;
-    virtual void switchState(const size_t stateId) = 0;
 };
 
 class State : public SensorStatusListener

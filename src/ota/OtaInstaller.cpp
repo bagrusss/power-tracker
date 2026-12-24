@@ -1,6 +1,7 @@
 #include "OtaInstaller.h"
-#include "states/mc/State.h"
 #include "Context.h"
+
+#include <algorithm>
 
 OtaInstaller::OtaInstaller(Context *const context) : context(context) {}
 
@@ -31,16 +32,24 @@ bool OtaInstaller::upgrade(const String &url)
 
     context->logger->print("[OtaInst] Starting upgrade from URL: ");
     context->logger->println(url);
+
+    WiFiClient *selectedClient = context->clientProvider->getClient(url);
+    if (selectedClient == nullptr)
+    {
+        context->logger->println("[OtaInst] No WiFi client for URL");
+        setError(NETWORK_ERROR);
+        setState(ERROR);
+        return false;
+    }
+
     setState(DOWNLOADING);
     progress = 0;
     errorCode = NONE;
 
-    if (stateSwitcher) {
-        stateSwitcher->switchState(StateType::OtaUpdating);
-    }
-
-    if (updaterCallback) {
-        updaterCallback->onUpgradeStart();
+    std::vector<OtaUpdaterCallback *> snapshot = listeners;
+    for (auto *listener : snapshot)
+    {
+        listener->onUpgradeStart();
     }
 
 #if defined(ESP8266) || defined(ESP32)
@@ -48,9 +57,9 @@ bool OtaInstaller::upgrade(const String &url)
         if (total > 0)
         {
             this->progress = (cur * 100) / total;
-            if (this->updaterCallback) 
+            for (auto *listener : this->listeners)
             {
-                this->updaterCallback->onUpgradeProgress(this->progress);
+                listener->onUpgradeProgress(this->progress);
             }
             if (this->progress % 10 == 0)
             {
@@ -62,8 +71,6 @@ bool OtaInstaller::upgrade(const String &url)
     });
 
     HTTP_UPDATE.rebootOnUpdate(true);
-
-    WiFiClient *selectedClient = context->clientProvider->getClient(url);
 
     context->logger->println("[OtaInst] Calling HTTP_UPDATE.update...");
     t_httpUpdate_return ret = HTTP_UPDATE.update(*selectedClient, url);
@@ -80,13 +87,27 @@ bool OtaInstaller::upgrade(const String &url)
     {
         context->logger->print("[OtaInst] Upgrade failed, HTTP update return: ");
         context->logger->println(ret);
+        const int lastErrorCode = HTTP_UPDATE.getLastError();
+        context->logger->print("[OtaInst] Last error code: ");
+        context->logger->println(lastErrorCode);
+        String lastErrorStr = HTTP_UPDATE.getLastErrorString();
+        if (lastErrorStr.length() > 0)
+        {
+            if (lastErrorStr.length() > 100)
+            {
+                lastErrorStr = lastErrorStr.substring(0, 100);
+            }
+            context->logger->print("[OtaInst] Last error: ");
+            context->logger->println(lastErrorStr);
+        }
         setError(UPDATE_FAILED);
         setState(ERROR);
     }
 
-    if (updaterCallback) 
+    std::vector<OtaUpdaterCallback *> endSnapshot = listeners;
+    for (auto *listener : endSnapshot)
     {
-        updaterCallback->onUpgradeEnd(success);
+        listener->onUpgradeEnd(success);
     }
     return success;
 #else
@@ -135,7 +156,27 @@ void OtaInstaller::setError(Error code)
     context->logger->println(code);
 }
 
-void OtaInstaller::setStateSwitcher(StateSwitcher* switcher)
+void OtaInstaller::addListener(OtaUpdaterCallback *listener)
 {
-    stateSwitcher = switcher;
+    if (listener == nullptr)
+    {
+        return;
+    }
+    for (auto *existing : listeners)
+    {
+        if (existing == listener)
+        {
+            return; // already subscribed
+        }
+    }
+    listeners.push_back(listener);
+}
+
+void OtaInstaller::removeListener(OtaUpdaterCallback *listener)
+{
+    auto it = std::find(listeners.begin(), listeners.end(), listener);
+    if (it != listeners.end())
+    {
+        listeners.erase(it);
+    }
 }

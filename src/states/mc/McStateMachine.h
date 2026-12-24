@@ -1,24 +1,23 @@
 #pragma once
 
+#include "states/common/StateMachine.h"
 #include "states/mc/State.h"
+#include "ota/OtaInstaller.h"
 #include "Context.h"
 
-class McStateMachine : public StateSwitcher
+class McStateMachine : public StateMachine<State>, public OtaUpdaterCallback
 {
 public:
     McStateMachine(Context *const context);
     ~McStateMachine();
 
     void switchState(const size_t stateId) override;
-    void handle() const;
-    void buildUI(sets::Builder &b) const;
-    void updateUi(sets::Updater &upd) const;
 
-    State *const getCurrentState() const;
+
+    void onUpgradeStart() override;
+    void onUpgradeProgress(const int progress) override {}
+    void onUpgradeEnd(const bool success) override;
 
 private:
     Context *const context;
-    State *currentState = nullptr;
-
-    std::vector<State *> states;
 };

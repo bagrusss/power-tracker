@@ -13,11 +13,11 @@ public:
     WiFiClient *const getClient(const String &url);
     WiFiClient *const getClient(const char *url);
 
-    void cleanup();
-
 private:
     WiFiClient *httpClient = nullptr;
     WiFiClientSecure *httpsClient = nullptr;
+
+    void cleanup();
 
     void ensureHttpClient();
     void ensureHttpsClient();

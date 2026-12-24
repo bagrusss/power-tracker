@@ -115,6 +115,7 @@ namespace UiTitles
         DEFINE_TITLE(CHECK_FOR_UPDATES, "Check for updates");
         DEFINE_TITLE(UPGRADE, "Upgrade");
         DEFINE_TITLE(INSTALL_UPDATE_LABEL, "Install update");
+        DEFINE_TITLE(UPDATE_FAILED_LABEL, "Update failed");
         DEFINE_TITLE(INTERVAL_OPTIONS, "Never;Every hour;Every 6 hours;Every 12 hours;Every 24 hours");
     }
 

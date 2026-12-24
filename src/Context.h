@@ -3,6 +3,7 @@
 #include <GyverDBFile.h>
 #include <SettingsAsync.h>
 #include <map>
+#include <memory>
 
 #include "api/Board.h"
 #include "api/WifiAdapter.h"
@@ -29,10 +30,10 @@ public:
     GyverDBFile *const db;
     LedIndicator *const ledIndicator;
     PixelDisplay *const display;
-    OtaInstaller *const otaInstaller;
-    OtaUpdater *const otaUpdater;
-    InaStateMachines *const inaMachines;
-    WifiClientProvider *const clientProvider;
+    std::unique_ptr<OtaInstaller> otaInstaller;
+    std::unique_ptr<OtaUpdater> otaUpdater;
+    std::unique_ptr<InaStateMachines> inaMachines;
+    std::unique_ptr<WifiClientProvider> clientProvider;
     Print *const logger;
 
     Context(

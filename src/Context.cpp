@@ -40,8 +40,6 @@ Context::Context(
 
 Context::~Context()
 {
-    delete inaMachines;
-
     monitors->clear();
     delete monitors;
 
@@ -52,9 +50,6 @@ Context::~Context()
     delete db;
     delete ledIndicator;
     delete display;
-    delete otaUpdater;
-    delete otaInstaller;
-    delete clientProvider;
 }
 
 void Context::init()

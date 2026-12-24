@@ -8,9 +8,9 @@
 #include "states/mc/OtaUpdatingState.h"
 
 McStateMachine::McStateMachine(Context *const context)
-    : context(context)
+    : StateMachine<State>(), context(context)
 {
-    states.reserve(StateType::SIZE);
+    context->otaInstaller->addListener(this);
 
     states = {
         new ConnectingWifiState(this, context), // 0 - StateType::ConnectingWifi
@@ -24,11 +24,20 @@ McStateMachine::McStateMachine(Context *const context)
 
 McStateMachine::~McStateMachine()
 {
-    for (auto s : states)
+    context->otaInstaller->removeListener(this);
+}
+
+void McStateMachine::onUpgradeStart()
+{
+    switchState(StateType::OtaUpdating);
+}
+
+void McStateMachine::onUpgradeEnd(const bool success)
+{
+    if (!success)
     {
-        delete s;
+        switchState(StateType::Idle);
     }
-    states.clear();
 }
 
 void McStateMachine::switchState(const size_t stateId)
@@ -44,36 +53,7 @@ void McStateMachine::switchState(const size_t stateId)
             currentState->onLeft();
         }
 
-        currentState = newState;
+        setCurrentState(newState);
         newState->onEnter();
     }
-}
-
-void McStateMachine::handle() const
-{
-    if (currentState)
-    {
-        currentState->handle();
-    }
-}
-
-void McStateMachine::buildUI(sets::Builder &b) const
-{
-    if (currentState)
-    {
-        currentState->buildUi(b);
-    }
-}
-
-void McStateMachine::updateUi(sets::Updater &upd) const
-{
-    if (currentState)
-    {
-        currentState->updateUi(upd);
-    }
-}
-
-State *const McStateMachine::getCurrentState() const
-{
-    return currentState;
 }

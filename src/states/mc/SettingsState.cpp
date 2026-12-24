@@ -9,23 +9,7 @@
 #include "devices/circuit/InaDetector.h"
 #include "api/PowerStrategy.h"
 #include "ota/OtaUpdater.h"
-
-static size_t indexToSeconds(const uint8_t &index)
-{
-    switch (index)
-    {
-    case 1:
-        return 3600;
-    case 2:
-        return 21600;
-    case 3:
-        return 43200;
-    case 4:
-        return 86400;
-    default:
-        return 0;
-    }
-}
+#include "util/OtaUtils.h"
 
 SettingsState::SettingsState(
     StateSwitcher *const stateMachine,
@@ -64,12 +48,12 @@ void SettingsState::buildUi(sets::Builder &b)
             context->otaUpdater->setAutoUpgrade(isEnabled);
         }
 
-        auto ota = context->otaUpdater;
+        auto *ota = context->otaUpdater.get();
 
         if (b.Select(OTA_CONFIG::check_interval, UiTitles::Updates::CHECK_INTERVAL, UiTitles::Updates::INTERVAL_OPTIONS))
         {
             uint8_t index = b.build.value;
-            size_t intervalSec = indexToSeconds(index);
+            size_t intervalSec = OtaUtils::indexToSeconds(index);
             ota->setCheckInterval(intervalSec * 1000);
         }
 

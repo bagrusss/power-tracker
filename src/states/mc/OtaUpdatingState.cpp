@@ -19,13 +19,11 @@ OtaUpdatingState::OtaUpdatingState(StateSwitcher *const stateSwitcher, Context *
 void OtaUpdatingState::onEnter()
 {
     State::onEnter();
-    lastProgress = -1;
-    upgradeFinished = false;
-    upgradeSuccess = false;
+    lastProgress = 0;
     lastUpdateTime = 0;
     lastFilledWidth = 0;
 
-    context->otaInstaller->setUpdaterCallback(this);
+    context->otaInstaller->addListener(this);
     
     context->display->withUpdate([this](PixelDisplay& d) {
         d.selectLine(Lines::L3);
@@ -36,12 +34,17 @@ void OtaUpdatingState::onEnter()
 
 void OtaUpdatingState::onLeft()
 {
-    context->otaInstaller->setUpdaterCallback(nullptr);
+    context->otaInstaller->removeListener(this);
     State::onLeft();
 }
 
 void OtaUpdatingState::buildUi(sets::Builder &b)
 {
+    if (context->otaInstaller->getState() == OtaInstaller::ERROR)
+    {
+        b.Label(UPT_PROGRESS, UiTitles::Updates::UPDATE_FAILED_LABEL, context->otaInstaller->getError());
+        return;
+    }
     b.LabelNum(UPT_PROGRESS, UiTitles::Updates::INSTALL_UPDATE_LABEL, 0);
 }
 

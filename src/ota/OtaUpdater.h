@@ -82,9 +82,6 @@ private:
 
     UpdateInfo updateInfo;
 
-    String ensureHttpProtocol(const String &url);
-    String addUrlParams(const String &url, const String &params);
-
     bool fetchFirmwareInfo(const String &url, gson::ParserStream &parser);
     bool compareVersions(const String &serverVersion, const int &serverBuild);
     void resetUpdateInfo();

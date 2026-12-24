@@ -5,6 +5,7 @@
 
 #include "db/data.h"
 #include "util/BuildInfo.h"
+#include "util/OtaUtils.h"
 
 #include "states/ina/InaStateMachines.h"
 
@@ -16,29 +17,12 @@
 #include <WiFiClientSecure.h>
 #endif
 
-static size_t indexToSeconds(uint8_t index)
-{
-    switch (index)
-    {
-    case 1:
-        return 3600; // Every hour
-    case 2:
-        return 21600; // Every 6 hours
-    case 3:
-        return 43200; // Every 12 hours
-    case 4:
-        return 86400; // Every 24 hours
-    default:
-        return 0; // Never
-    }
-}
-
 OtaUpdater::OtaUpdater(Context *const context) : context(context) {}
 
 void OtaUpdater::begin()
 {
     size_t index = context->db->get(OTA_CONFIG::check_interval);
-    size_t intervalSec = indexToSeconds(index);
+    size_t intervalSec = OtaUtils::indexToSeconds(index);
     setCheckInterval(intervalSec * 1000);
 
     autoUpgradeEnabled = context->db->get(OTA_CONFIG::auto_update_enabled);
@@ -106,7 +90,7 @@ void OtaUpdater::checkForUpdates()
     String urlParams = context->db->get(OTA_CONFIG::url_params);
     if (urlParams.length() > 0)
     {
-        serverUrl = addUrlParams(serverUrl, urlParams);
+        serverUrl = OtaUtils::addUrlParams(serverUrl, urlParams);
     }
     context->logger->print("[OtaUpd] URL: ");
     context->logger->println(serverUrl);
@@ -136,7 +120,7 @@ void OtaUpdater::checkForUpdates()
         String url = parser[BuildInfo::getPlatform()];
         if (urlParams.length() > 0)
         {
-            url = addUrlParams(url, urlParams);
+            url = OtaUtils::addUrlParams(url, urlParams);
         }
         updateInfo.firmwareUrl = url;
 
@@ -242,38 +226,6 @@ void OtaUpdater::resetUpdateInfo()
     updateInfo.version = "";
     updateInfo.firmwareUrl = "";
     updateInfo.buildNumber = 0;
-}
-
-String OtaUpdater::ensureHttpProtocol(const String &url)
-{
-    if (url.length() == 0)
-    {
-        return url;
-    }
-    if (url.startsWith("http://") || url.startsWith("https://"))
-    {
-        return url;
-    }
-    return "http://" + url;
-}
-
-String OtaUpdater::addUrlParams(const String &url, const String &params)
-{
-    if (params.length() == 0)
-    {
-        return url;
-    }
-    String result = url;
-    if (result.indexOf('?') == -1)
-    {
-        result += '?';
-    }
-    else
-    {
-        result += '&';
-    }
-    result += params;
-    return result;
 }
 
 void OtaUpdater::setState(State newState)

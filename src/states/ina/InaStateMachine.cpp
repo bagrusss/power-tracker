@@ -5,20 +5,13 @@
 #include "InaStateMachines.h"
 
 InaStateMachine::InaStateMachine(Context *const context, uint8_t sensorAddress)
-    : context(context), sensorAddress(sensorAddress), currentState(nullptr)
+    : StateMachine<InaState>(), context(context), sensorAddress(sensorAddress)
 {
     states.resize((size_t)InaStateType::SIZE, nullptr);
     switchState((size_t)InaStateType::Idle);
 }
 
-InaStateMachine::~InaStateMachine()
-{
-    for (auto s : states)
-    {
-        delete s;
-    }
-    states.clear();
-}
+InaStateMachine::~InaStateMachine() = default;
 
 void InaStateMachine::switchState(const size_t stateId)
 {
@@ -29,47 +22,18 @@ void InaStateMachine::switchState(const size_t stateId)
         newState = createState((InaStateType)stateId);
     }
 
-    if (newState && currentState != newState)
+    if (newState && getCurrentState() != newState)
     {
-        if (currentState)
+        if (getCurrentState())
         {
-            currentState->onLeft();
+            getCurrentState()->onLeft();
         }
-        currentState = newState;
-        currentState->onEnter();
+        setCurrentState(newState);
+        getCurrentState()->onEnter();
 
-        context->logger->printf("INA 0x%02X new state: %d | %s, free heap: %d\n", sensorAddress, stateId, currentState->getDescription(), context->board->getFreeHeap());
+        context->logger->printf("INA 0x%02X new state: %d | %s, free heap: %d\n", sensorAddress, stateId, getCurrentState()->getDescription(), context->board->getFreeHeap());
         context->inaMachines->notifySensorStatusChanged(sensorAddress, isBusy());
     }
-}
-
-void InaStateMachine::handle() const
-{
-    if (currentState)
-    {
-        currentState->handle();
-    }
-}
-
-void InaStateMachine::buildUI(sets::Builder &b) const
-{
-    if (currentState)
-    {
-        currentState->buildUi(b);
-    }
-}
-
-void InaStateMachine::updateUi(sets::Updater &upd) const
-{
-    if (currentState)
-    {
-        currentState->updateUi(upd);
-    }
-}
-
-InaState *const InaStateMachine::getCurrentState() const
-{
-    return currentState;
 }
 
 bool InaStateMachine::isBusy() const

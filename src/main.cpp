@@ -10,6 +10,8 @@
 #define LED_BUILTIN 2 // default GPIO for ESP32 built-in LED
 #endif
 
+#include <memory>
+
 #include "Context.h"
 #include "states/mc/McStateMachine.h"
 #include "db/data.h"
@@ -38,10 +40,10 @@
 #include "res/Titles.h"
 #include "ota/OtaUpdater.h"
 
-Context *context;
-McStateMachine *stateMachine;
-CommandsHandler *commandsHandler;
-HttpRequestsHandler *requestsHandler;
+std::unique_ptr<Context> context;
+std::unique_ptr<McStateMachine> stateMachine;
+std::unique_ptr<CommandsHandler> commandsHandler;
+std::unique_ptr<HttpRequestsHandler> requestsHandler;
 
 void buildUi(sets::Builder &b)
 {
@@ -148,16 +150,14 @@ void setup()
   auto wifiAdapter = new EspWifiAdapter(logger);
   auto webUi = new WebUi(StrUtils::read(UiTitles::WebUi::TITLE), db);
 
-  context = initContext(wifiAdapter, monitors, webUi, db, logger, board);
+  context.reset(initContext(wifiAdapter, monitors, webUi, db, logger, board));
 
-  stateMachine = new McStateMachine(context);
-  commandsHandler = new CommandsHandler(context->inaMachines);
+  stateMachine.reset(new McStateMachine(context.get()));
+  commandsHandler.reset(new CommandsHandler(context->inaMachines.get()));
 
-  context->otaInstaller->setStateSwitcher(stateMachine);
-
-  requestsHandler = new HttpRequestsHandler(
+  requestsHandler.reset(new HttpRequestsHandler(
       webUi->getServer(),
-      commandsHandler);
+      commandsHandler.get()));
 
   wifiAdapter->setDisconnectedCallback(&onWifiDisconnected);
 

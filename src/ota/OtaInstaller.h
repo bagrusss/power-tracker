@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <vector>
 #include <WiFiClient.h>
 
 #include "net/WifiClientProvider.h"
@@ -19,8 +20,6 @@
 #endif
 
 class Context;
-class StateSwitcher;
-
 class OtaUpdaterCallback
 {
 public:
@@ -65,9 +64,8 @@ public:
 
     void reset();
 
-    void setUpdaterCallback(OtaUpdaterCallback *cb) { updaterCallback = cb; }
-
-    void setStateSwitcher(StateSwitcher *const switcher);
+    void addListener(OtaUpdaterCallback *listener);
+    void removeListener(OtaUpdaterCallback *listener);
 
 private:
     Context *const context;
@@ -75,8 +73,7 @@ private:
     Error errorCode = NONE;
     int progress = 0;
 
-    OtaUpdaterCallback *updaterCallback = nullptr;
-    StateSwitcher *stateSwitcher = nullptr;
+    std::vector<OtaUpdaterCallback *> listeners;
 
     void setState(State newState);
     void setError(Error code);
